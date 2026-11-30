@@ -1,0 +1,8 @@
+{
+  // Ruelle Studio (projeto-conceito da KYNEX): site estático desta pasta.
+  "name": "ruelle-studio",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "."
+  }
+}
