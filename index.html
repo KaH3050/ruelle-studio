@@ -3821,10 +3821,20 @@ const DB = sb ? {
   },
   async deleteAccount() { const {error} = await sb.rpc("delete_my_account"); if (error) throw error; await sb.auth.signOut({scope: "local"}); },
   async isAdmin() { const {data} = await sb.rpc("is_admin"); return !!data; },
+  /* o Supabase entrega no máximo 1.000 linhas por vez: busca o estoque em partes */
+  async allInventory(cols) {
+    const out = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const {data, error} = await sb.from("inventory").select(cols).order("slug").order("color").order("size").range(from, from + 999);
+      if (error) return {data: null, error};
+      out.push(...data); if (data.length < 1000) break;
+    }
+    return {data: out, error: null};
+  },
   async adminData() {
     const [o, i, c, p] = await Promise.all([
       sb.from("orders").select("*").order("created_at", {ascending: false}).limit(1000),
-      sb.from("inventory").select("*"), sb.from("coupons").select("*").order("code"), sb.from("profiles").select("*")]);
+      this.allInventory("*"), sb.from("coupons").select("*").order("code"), sb.from("profiles").select("*")]);
     const err = o.error || i.error || c.error || p.error; if (err) throw err;
     return {orders: o.data, inventory: i.data, coupons: c.data, profiles: p.data};
   },
@@ -3833,7 +3843,7 @@ const DB = sb ? {
   async saveCoupon(c) { const {error} = await sb.from("coupons").upsert(c); if (error) throw error; },
   async deleteCoupon(code) { const {error} = await sb.from("coupons").delete().eq("code", code); if (error) throw error; },
   async storeData() {
-    const [i, c] = await Promise.all([sb.from("inventory").select("slug,color,size,qty"), sb.from("coupons").select("*").eq("active", true)]);
+    const [i, c] = await Promise.all([this.allInventory("slug,color,size,qty"), sb.from("coupons").select("*").eq("active", true)]);
     return {inventory: i.error ? null : i.data, coupons: c.error ? null : c.data};
   }
 } : {
