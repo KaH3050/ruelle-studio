@@ -1,5 +1,7 @@
 # Ruelle Studio — streetwear store with a virtual try-on
 
+**Live demo:** https://ruelle-studio.kynex-sites.workers.dev
+
 A bilingual (English / Portuguese) e-commerce concept for a fictional Miami streetwear brand, built with plain HTML, CSS and JavaScript. It is the KYNEX example of the **advanced e-commerce** plan: customer accounts, simulated checkout, stock per variant and a store admin.
 
 > Concept project by **KYNEX**. The brand, products, customers and reviews are fictional. Payments are simulated and only public test cards are accepted, so nobody can be charged.
