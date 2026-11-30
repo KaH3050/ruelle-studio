@@ -1383,6 +1383,24 @@ body.pmode #hero,body.pmode main.store{display:none}
 .ord,.kpi,.apanel{background:var(--paper);border-color:var(--line)}
 .szs button{background:var(--paper)}
 .qbtn,.bd{background:var(--paper)}
+/* ===== painel: tela de acesso restrito (quem não é admin cai aqui) ===== */
+.gate{position:fixed;inset:0;z-index:260;display:grid;place-items:center;padding:24px;color:#1e1e20;isolation:isolate;overflow:hidden;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
+.gate.on{opacity:1;pointer-events:auto}
+.gate::before{content:"";position:absolute;inset:-50px;z-index:-2;background:url(img/room.webp) center/cover;filter:blur(24px) saturate(1.1)}
+.gate::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(251,245,234,.3),rgba(251,245,234,.6))}
+.gate .g403{position:absolute;left:50%;top:50%;transform:translate(-50%,-58%);z-index:-1;font-weight:900;font-size:clamp(160px,34vw,420px);line-height:.8;letter-spacing:-.06em;color:rgba(255,255,255,.34);-webkit-text-stroke:1px rgba(255,255,255,.55);pointer-events:none;user-select:none}
+.gate .gcard{width:min(460px,100%);padding:34px 30px 26px;border-radius:30px;text-align:center}
+.gate .glock{width:58px;height:58px;margin:0 auto 16px;border-radius:50%;display:grid;place-items:center;background:var(--palm);color:var(--sun)}
+.gate .glock svg{width:26px;height:26px}
+.gate h2{font-weight:900;font-size:clamp(28px,4vw,36px);letter-spacing:-.045em;line-height:1}
+.gate p{margin-top:12px;font-size:15px;line-height:1.55;color:rgba(30,30,32,.78)}
+.gate p b{color:#1e1e20}
+.gate .gbtns{display:grid;gap:10px;margin-top:22px}
+.gate .gbtns button,.gate .gbtns a{height:50px;border-radius:999px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.gate .gbtns .gp{background:var(--palm);color:#fff}
+.gate .gbtns .gs{background:rgba(255,255,255,.7);color:#1e1e20;box-shadow:inset 0 0 0 1px rgba(30,30,32,.12)}
+.gate .gbtns .gp:hover{background:var(--palm2)}
+.gate .gdemo{margin-top:14px;font-size:13px;color:rgba(30,30,32,.65);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -1609,7 +1627,7 @@ body.pmode #hero,body.pmode main.store{display:none}
         <li><a id="wa3" target="_blank" rel="noopener" data-i18n="fContact">Contact us</a></li></ul></div>
       <div><h4 data-i18n="fCompany">Company</h4><ul>
         <li><button data-info="about" data-i18n="fAbout">About Ruelle</button></li><li><button data-info="privacy" data-i18n="fPrivacy">Privacy</button></li>
-        <li><a href="#admin" data-i18n="admOpen">Store admin (demo)</a></li></ul></div>
+        <li><a href="#admin" data-i18n="admOpen">Store admin</a></li></ul></div>
     </div>
     <div class="sfbot"><span><span data-i18n="fRights">© 2026 Ruelle Studio, Miami, FL</span> · <span data-i18n="footDemo">Ruelle Studio is a concept store by KYNEX. Payments are simulated.</span>
       <span class="credit" data-i18n-html="imgCredit"></span></span>
@@ -1674,6 +1692,11 @@ body.pmode #hero,body.pmode main.store{display:none}
     </div>
   </aside>
   <main id="admMain"></main>
+</div>
+
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT" inert>
+  <span class="g403" aria-hidden="true">403</span>
+  <div class="gcard glass" id="gateC"></div>
 </div>
 
 <div class="guide" id="info" role="dialog" aria-modal="true" inert>
@@ -3512,6 +3535,8 @@ function route() {
   const m = location.hash.match(/^#p\/([\w-]+)(?:\/([\w-]+))?/);
   if (m && PRODUCTS[m[1]]) { if (!pdpOn() || P.slug !== m[1] || (m[2] && m[2] !== pk)) { if (openLayer) closeL(); showPdp(m[1], m[2]); } }
   else if (pdpOn()) hidePdp();
+  // #admin digitado na barra de endereço também passa pela tela de acesso
+  if (location.hash === "#admin" && !$("#adm").classList.contains("on") && !$("#gate").classList.contains("on")) openAdmin();
 }
 addEventListener("popstate", route);
 
@@ -3530,6 +3555,7 @@ function shopLang() {
   if (typeof renderAdm === "function" && $("#adm").classList.contains("on")) renderAdm();
   if (typeof paintAcctBtn === "function") paintAcctBtn();
   if (typeof extrasLang === "function") extrasLang();
+  if (typeof renderGate === "function" && $("#gate").classList.contains("on")) renderGate();
   if (typeof renderLookM === "function" && LM && $("#lookM").classList.contains("on")) renderLookM();
 }
 
@@ -3984,6 +4010,8 @@ async function refreshUser(u) {
   ACC.admin = u ? await DB.isAdmin().catch(() => false) : false;
   paintAcctBtn();
   if ($("#co").classList.contains("on") && !coDone) { prefillCo(); renderCo(); }
+  if (wantAdmin && u) { wantAdmin = false; if (ACC.admin) { closeL(); openAdmin(); } else openGate(); }
+  if ($("#gate").classList.contains("on")) renderGate();
 }
 async function loadMyOrders() {
   ACC.orders = null; renderAcct();
@@ -4239,7 +4267,7 @@ Object.assign(UI.en, {
   editStock:"Edit stock", saveStock:"Save stock", stockSaved:"Stock saved", outV:n => `${n} sold out`,
   colCode:"Code", colOff:"Discount", colMin:"Minimum", colUses:"Uses", colActive:"Active", addCoupon:"Add coupon", cCode:"Code", cPct:"% off", cMin:"Min. order ($)",
   delete:"Delete", couponSaved:"Coupon saved", colEmail:"Email", colCity:"City", colSpent:"Total spent", colLast:"Last order",
-  ro:"Read-only demo", statusSaved:"Status updated", shipTo3:"Ship to", none:"No results.", admOpen:"Store admin (demo)"
+  ro:"Read-only demo", statusSaved:"Status updated", shipTo3:"Ship to", none:"No results.", admOpen:"Store admin"
 });
 Object.assign(UI.pt, {
   admTitle:"Painel da loja", admDemo:"Demonstração só de leitura, com dados de exemplo. Alterações desativadas.", admLive:"Dados reais",
@@ -4252,7 +4280,7 @@ Object.assign(UI.pt, {
   editStock:"Editar estoque", saveStock:"Salvar estoque", stockSaved:"Estoque salvo", outV:n => `${n} esgotadas`,
   colCode:"Código", colOff:"Desconto", colMin:"Mínimo", colUses:"Usos", colActive:"Ativo", addCoupon:"Adicionar cupom", cCode:"Código", cPct:"% de desconto", cMin:"Pedido mínimo (R$)",
   delete:"Excluir", couponSaved:"Cupom salvo", colEmail:"E-mail", colCity:"Cidade", colSpent:"Total gasto", colLast:"Último pedido",
-  ro:"Demonstração só de leitura", statusSaved:"Status atualizado", shipTo3:"Entregar em", none:"Nenhum resultado.", admOpen:"Painel da loja (demo)"
+  ro:"Demonstração só de leitura", statusSaved:"Status atualizado", shipTo3:"Entregar em", none:"Nenhum resultado.", admOpen:"Painel da loja"
 });
 
 const ADM = {live: false, tab: "overview", range: 30, data: null, oq: "", ost: "all", pq: "", low: false, openP: null, openO: null, edits: {}};
@@ -4302,7 +4330,11 @@ function demoData() {
   return {orders, inventory, coupons, profiles: custs};
 }
 
-async function openAdmin() {
+let SESSION = null;
+async function openAdmin(demo) {
+  if (SESSION) await SESSION;
+  // só administrador entra; os outros veem a tela de acesso restrito (ou a demonstração, se pedirem)
+  if (!demo && !(DB.mode === "supabase" && ACC.admin)) { openGate(); return; }
   ADM.live = DB.mode === "supabase" && ACC.admin;
   ADM.data = null; ADM.edits = {}; ADM.openP = null; ADM.openO = null;
   const el = $("#adm");
@@ -4755,6 +4787,50 @@ function extrasLang() {
   renderLooks(); renderRevs(); renderNews();
 }
 
+/* ---------- painel: só admin entra; os outros veem a tela de acesso restrito ---------- */
+Object.assign(UI.en, {gateT: "Restricted area", gateTx: "This is the Ruelle Studio store admin. Only administrators can open it.",
+  gateNo: e => `You're signed in as <b>${e}</b>, which doesn't have admin access.`, gateIn: "Sign in as admin", gateOther: "Use another account",
+  gateHome: "Back to the store", gateDemo: "See a demo with sample data"});
+Object.assign(UI.pt, {gateT: "Acesso restrito", gateTx: "Este é o painel da loja Ruelle Studio. Só administradores podem entrar.",
+  gateNo: e => `Você está conectado como <b>${e}</b>, que não tem acesso de administrador.`, gateIn: "Entrar como administrador", gateOther: "Entrar com outra conta",
+  gateHome: "Voltar para a loja", gateDemo: "Ver uma demonstração com dados de exemplo"});
+let wantAdmin = false;
+const LOCK_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+function renderGate() {
+  const u = ACC.user;
+  $("#gateC").innerHTML = `<div class="glock" aria-hidden="true">${LOCK_I}</div>
+    <h2 id="gateT">${esc(t("gateT"))}</h2>
+    <p>${u ? t("gateNo")(esc(u.email || "")) : esc(t("gateTx"))}</p>
+    <div class="gbtns">
+      <button class="gp" data-gate="in">${esc(t(u ? "gateOther" : "gateIn"))}</button>
+      <button class="gs" data-gate="home">${esc(t("gateHome"))}</button>
+    </div>
+    <button class="gdemo" data-gate="demo">${esc(t("gateDemo"))}</button>`;
+}
+function openGate() {
+  renderGate();
+  const g = $("#gate"); g.inert = false; g.classList.add("on"); document.body.classList.add("lock");
+  if (location.hash !== "#admin") history.replaceState(null, "", "#admin");
+  setTimeout(() => $("#gate .gp").focus({preventScroll: true}), 60);
+}
+function closeGate(keepHash) {
+  const g = $("#gate"); g.classList.remove("on"); g.inert = true;
+  if (!$("#adm").classList.contains("on")) document.body.classList.remove("lock");
+  if (!keepHash && location.hash === "#admin") history.replaceState(null, "", location.pathname + location.search);
+}
+$("#gate").addEventListener("click", async e => {
+  const b = e.target.closest("[data-gate]"); if (!b) return;
+  const a = b.dataset.gate;
+  if (a === "home") { wantAdmin = false; closeGate(); leavePdp(); scrollTo({top: 0, behavior: "auto"}); return; }
+  if (a === "demo") { wantAdmin = false; closeGate(true); openAdmin(true); return; }
+  if (a === "in") {
+    wantAdmin = true; closeGate();
+    if (ACC.user) { try { await DB.signOut(); } catch (_) {} await refreshUser(null); }
+    openAcct("signin");
+  }
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && $("#gate").classList.contains("on")) closeGate(); });
+
 /* ---------- início ---------- */
 measure();
 addEventListener("resize", measure);
@@ -4762,9 +4838,8 @@ document.fonts && document.fonts.ready.then(() => placePill(false));
 applyLang(true);
 shopLang();
 showBag(false);
-route();
-if (location.hash === "#admin") openAdmin();
-DB.session().then(u => refreshUser(u)).catch(() => {});
+SESSION = DB.session().then(u => refreshUser(u)).catch(() => {});
+route();   // abre produto (#p/...) ou o painel (#admin, depois de conferir o login)
 loadStoreData();
 hdrCheck();
 requestAnimationFrame(frame);
